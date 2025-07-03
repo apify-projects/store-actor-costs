@@ -81,6 +81,8 @@ const processRun = async ({
         cost: 0,
         costDetail: {},
         usageDetail: {},
+        accountedChargedEventCounts: {},
+        chargedEventsCosts: {},
         firstRunDate: run.startedAt.toISOString(),
         lastRunDate: run.startedAt.toISOString(),
         buildNumbers: {},
@@ -102,6 +104,31 @@ const processRun = async ({
         for (const [usageType, usage] of Object.entries((run as ActorRun).usage as Record<string, number>)) {
             state.dateAggregations[runDate].usageDetail[usageType] ??= 0;
             state.dateAggregations[runDate].usageDetail[usageType] += usage;
+        }
+    }
+
+    type RunWithAccountedChargedEventCounts = ActorRun & {
+        accountedChargedEventCounts?: Record<string, number>;
+
+    };
+
+    // Client doesn't have accountedChargedEventCounts so we need to check if it exist
+    if ((run as unknown as RunWithAccountedChargedEventCounts).accountedChargedEventCounts) {
+        const runWithCorrectType = run as unknown as RunWithAccountedChargedEventCounts;
+        state.dateAggregations[runDate].accountedChargedEventCounts ??= {};
+        for (const [eventType, count] of Object.entries(runWithCorrectType.accountedChargedEventCounts!)) {
+            state.dateAggregations[runDate].accountedChargedEventCounts[eventType] ??= 0;
+            state.dateAggregations[runDate].accountedChargedEventCounts[eventType] += count;
+        }
+
+        // Each run could technically have different event prices so we need to add on run by run basis
+        if (runWithCorrectType.pricingInfo?.pricingModel === 'PAY_PER_EVENT') {
+            const eventPrices = runWithCorrectType.pricingInfo!.pricingPerEvent.actorChargeEvents;
+            for (const [eventType, { eventPriceUsd }] of Object.entries(eventPrices)) {
+                state.dateAggregations[runDate].chargedEventsCosts[eventType] ??= 0;
+                // eslint-disable-next-line max-len
+                state.dateAggregations[runDate].chargedEventsCosts[eventType] += eventPriceUsd * (runWithCorrectType.accountedChargedEventCounts![eventType] ?? 0);
+            }
         }
     }
 

@@ -19,6 +19,8 @@ interface DateAggregation {
     datasetItems?: number,
     costDetail: Record<string, number>,
     usageDetail: Record<string, number>,
+    accountedChargedEventCounts: Record<string, number>,
+    chargedEventsCosts: Record<string, number>,
     firstRunDate: string,
     lastRunDate: string,
     buildNumbers: Record<string, number>,
@@ -114,6 +116,8 @@ const totalStats: Omit<DateAggregation, 'date'> = {
     cost: 0,
     costDetail: {},
     usageDetail: {},
+    accountedChargedEventCounts: {},
+    chargedEventsCosts: {},
     firstRunDate: '',
     lastRunDate: '',
     buildNumbers: {},
@@ -150,7 +154,7 @@ await Actor.pushData(Object.values(state.dateAggregations)
         for (const [usageType, usageUsd] of Object.entries(aggregation.costDetail)) {
             cleanedCostDetail[usageType] = Number(usageUsd.toFixed(4));
             totalStats.costDetail[usageType] ??= 0;
-            totalStats.costDetail[usageType] += Number(usageUsd.toFixed(4));
+            totalStats.costDetail[usageType] += usageUsd;
         }
 
         const cleanedUsageDetail: Record<string, number> = {};
@@ -158,11 +162,40 @@ await Actor.pushData(Object.values(state.dateAggregations)
         for (const [usageType, usage] of Object.entries(aggregation.usageDetail)) {
             cleanedUsageDetail[usageType] = Number(usage.toFixed(4));
             totalStats.usageDetail[usageType] ??= 0;
-            totalStats.usageDetail[usageType] += Number(usage.toFixed(4));
+            totalStats.usageDetail[usageType] += usage;
         }
 
-        return { ...aggregation, cost: Number(aggregation.cost.toFixed(4)), costDetail: cleanedCostDetail, usageDetail: cleanedUsageDetail };
+        // We don't need cleaned because these are integers
+        for (const [eventType, count] of Object.entries(aggregation.accountedChargedEventCounts)) {
+            totalStats.accountedChargedEventCounts[eventType] = (totalStats.accountedChargedEventCounts[eventType] ?? 0) + count;
+        }
+
+        const cleanedChargedEventsCosts: Record<string, number> = {};
+        for (const [eventType, cost] of Object.entries(aggregation.chargedEventsCosts)) {
+            cleanedChargedEventsCosts[eventType] = Number(cost.toFixed(4));
+            totalStats.chargedEventsCosts[eventType] ??= 0;
+            totalStats.chargedEventsCosts[eventType] += cost;
+        }
+
+        return {
+            ...aggregation,
+            cost: Number(aggregation.cost.toFixed(4)),
+            costDetail: cleanedCostDetail,
+            usageDetail: cleanedUsageDetail,
+            chargedEventsCosts: cleanedChargedEventsCosts,
+        };
     }));
+
+// Trim floating point numbers to 4 decimal places
+for (const [usageType, usageUsd] of Object.entries(totalStats.costDetail)) {
+    totalStats.costDetail[usageType] = Number(usageUsd.toFixed(4));
+}
+for (const [usageType, usage] of Object.entries(totalStats.usageDetail)) {
+    totalStats.usageDetail[usageType] = Number(usage.toFixed(4));
+}
+for (const [eventType, cost] of Object.entries(totalStats.chargedEventsCosts)) {
+    totalStats.chargedEventsCosts[eventType] = Number(cost.toFixed(4));
+}
 
 await Actor.setValue('STATE', state);
 await Actor.setValue('TOTAL_STATS', totalStats);
