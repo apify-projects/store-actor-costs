@@ -1,0 +1,19 @@
+{
+	"actorOutputSchemaVersion": 1,
+	"title": "Actor Costs output",
+	"description": "Daily cost and usage statistics for runs of the selected Actor (one dataset item per day, by run start date), plus a TOTAL_STATS record in the default key-value store summarizing the whole period.",
+	"properties": {
+		"results": {
+			"type": "string",
+			"title": "Daily aggregations",
+			"description": "One item per calendar day (UTC, by run start time) that had at least one run in the selected period, generally ordered newest first. Fields: `date` (YYYY-MM-DD), `runCount` (number of runs started that day), `cost` (total run cost in USD, rounded to 4 decimals), `firstRunDate` / `lastRunDate` (ISO timestamps of the earliest and latest run start that day), `buildNumbers` (object: build number -> run count), `statuses` (object: run status such as SUCCEEDED/FAILED/ABORTED -> run count), `origins` (object: run origin such as WEB/API/SCHEDULER -> run count), `costDetail` (object: usage type such as ACTOR_COMPUTE_UNITS -> USD; filled only with `getCostBreakdown`), `usageDetail` (object: usage type -> usage amount; filled only with `getCostBreakdown`), `accountedChargedEventCounts` (object: pay-per-event event name -> count), `chargedEventsCosts` (object: event name -> USD, for pay-per-event Actors), `datasetItems` (total clean dataset item count of the day's runs; present only with `getDatasetItemCount`).",
+			"template": "{{links.apiDefaultDatasetUrl}}/items"
+		},
+		"totalStats": {
+			"type": "string",
+			"title": "Total stats for the whole period",
+			"description": "JSON object stored under the `TOTAL_STATS` key summing all daily aggregations: `runCount`, `cost` (USD), `firstRunDate`, `lastRunDate`, `buildNumbers`, `statuses`, `origins`, `costDetail`, `usageDetail`, `accountedChargedEventCounts`, `chargedEventsCosts` and, if requested, `datasetItems`. Same field meanings as the daily items, but without `date`.",
+			"template": "{{links.apiDefaultKeyValueStoreUrl}}/records/TOTAL_STATS"
+		}
+	}
+}
